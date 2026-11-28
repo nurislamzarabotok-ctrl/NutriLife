@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NutriLife — 21-дневная книга рецептов, медитативные звуки и ИИ-помощник</title>
+  <meta name="description" content="NutriLife: интерактивная книга 21-дневного меню (RU/KZ), 10 медитативных звуков и умный ИИ-помощник по нутрициологии за 4 990 ₸." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+</head>
+<body>
+  <!-- ================= WELCOME SWIPE SPLASH (dismisses on swipe up / scroll / tap) ================= -->
+  <div id="welcome-splash" class="welcome-splash" role="dialog" aria-label="NutriLife Welcome">
+    <div class="splash-ambient"></div>
+    <div class="splash-inner">
+      <div class="splash-lang-row">
+        <button class="lang-chip active" data-lang="ru" type="button">RU</button>
+        <button class="lang-chip" data-lang="kz" type="button">KZ</button>
+      </div>
+      <span class="splash-kicker" data-i18n="splash_kicker">ТВОЙ ПУТЬ К ЛЕГКОСТИ И ГАРМОНИИ</span>
+      <h1 class="splash-brand">NutriLife</h1>
+      <p class="splash-sub" data-i18n="splash_sub">21 день живых рецептов • 10 медитативных звуков • Умный ИИ-помощник</p>
+
+      <div class="splash-veg-stage">
+        <canvas id="splash-veg-canvas" class="veg-canvas" aria-label="3D Avocado"></canvas>
+        <div class="veg-hint" data-i18n="veg_hint">Покрути 3D-авокадо пальцем ↻</div>
+      </div>
+
+      <button id="dismiss-splash-btn" class="splash-swipe-cue" type="button">
+        <span class="swipe-chevrons" aria-hidden="true">⌃⌃</span>
+        <span data-i18n="splash_swipe">Свайпните вверх, чтобы войти</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= TOP FLOATING NAVIGATION (NO LOGIN / NO REGISTRATION) ================= -->
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <a href="#hero" class="brand-mark">
+        <span class="brand-dot"></span>
+        <span>NutriLife</span>
+      </a>
+      <nav class="nav-links" aria-label="Навигация">
+        <a href="#book-section" data-i18n="nav_book">Книга</a>
+        <a href="#sounds-section" data-i18n="nav_sounds">Звуки</a>
+        <a href="#ai-section" data-i18n="nav_ai">ИИ-помощник</a>
+        <a href="#offer-section" data-i18n="nav_offer">4 990 ₸</a>
+      </nav>
+      <div class="lang-toggle" role="group" aria-label="Выбор языка">
+        <button class="lang-btn active" data-lang="ru" type="button">RU</button>
+        <button class="lang-btn" data-lang="kz" type="button">KZ</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= HERO SECTION WITH 3D SPINNING VEGETABLE ================= -->
+  <main id="main-content">
+    <section id="hero" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-badge" data-i18n="hero_badge">🌿 21-дневная система нутрициологии • RU / KZ</div>
+          <h2 class="hero-title" data-i18n="hero_title">Похудей вкусно, наладь сон и почувствуй лёгкость уже за 21 день</h2>
+          <p class="hero-lead" data-i18n="hero_lead">
+            Готовое пошаговое меню без голодовок и срывов, 10 медитативных звуков для фонового прослушивания и персональный ИИ-нутрициолог прямо в твоём Telegram — навсегда.
+          </p>
+
+          <div class="hero-cta-row">
+            <a class="btn btn-primary js-buy-link" href="#offer-section" data-i18n="cta_main">
+              Забрать всё за 4 990 ₸ →
+            </a>
+            <a class="btn btn-ghost" href="#book-section" data-i18n="cta_preview">
+              Полистать книгу бесплатно
+            </a>
+          </div>
+
+          <div class="hero-metrics">
+            <div class="metric">
+              <strong>21</strong>
+              <span data-i18n="metric_days">день меню RU + KZ</span>
+            </div>
+            <div class="metric">
+              <strong>10</strong>
+              <span data-i18n="metric_sounds">звуков медитации</span>
+            </div>
+            <div class="metric">
+              <strong>24/7</strong>
+              <span data-i18n="metric_ai">ИИ-помощник</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-orb-card">
+            <canvas id="hero-veg-canvas" class="veg-canvas veg-canvas-lg" aria-label="Интерактивный 3D авокадо"></canvas>
+            <div class="orb-caption">
+              <span class="orb-pill" data-i18n="hero_3d_badge">✨ Крутится при свайпе и прокрутке</span>
+            </div>
+          </div>
+          <div class="floating-card fc-1">
+            <span>🥑</span>
+            <div>
+              <strong data-i18n="fc1_title">Только масло Гхи и живые продукты</strong>
+              <small data-i18n="fc1_sub">Запуск желчеоттока и ИГ 16/8</small>
+            </div>
+          </div>
+          <div class="floating-card fc-2">
+            <span>🌙</span>
+            <div>
+              <strong data-i18n="fc2_title">Глубокий сон к 22:00</strong>
+              <small data-i18n="fc2_sub">Фоновое аудио с выключенным экраном</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PAIN -> TRANSFORMATION PERSUASION STRIP ================= -->
+    <section class="why-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="why_eyebrow">ПОЧЕМУ NUTRILIFE РАБОТАЕТ</span>
+          <h2 data-i18n="why_title">Не очередная жёсткая диета, а умная система заботы о себе</h2>
+        </div>
+        <div class="why-grid">
+          <article class="why-card">
+            <div class="why-icon">🥗</div>
+            <h3 data-i18n="why1_t">Еда, которую хочется есть</h3>
+            <p data-i18n="why1_d">Запечённые овощи с яйцом, нежная рыба на пару, гречка с грибами, сырники без муки и даже традиционные блюда — без чувства голода.</p>
+          </article>
+          <article class="why-card">
+            <div class="why-icon">🌊</div>
+            <h3 data-i18n="why2_t">Антистресс и сон без срывов</h3>
+            <p data-i18n="why2_d">Срывы на сладкое происходят из-за стресса и недосыпа. 10 звуков природы, дождя и музыки мягко снижают кортизол и усыпляют к 22:00.</p>
+          </article>
+          <article class="why-card">
+            <div class="why-icon">🤖</div>
+            <h3 data-i18n="why3_t">ИИ, который знает каждый рецепт</h3>
+            <p data-i18n="why3_d">Не знаете, чем заменить продукт или какой звук включить вечером? ИИ-помощник отвечает мгновенно на русском и казахском языке.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= INTERACTIVE 3D PAGE-FLIP RECIPE BOOK ================= -->
+    <section id="book-section" class="book-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="book_eyebrow">ИНТЕРАКТИВНАЯ КНИГА РЕЦЕПТОВ (RU / KZ)</span>
+          <h2 id="book-heading" data-i18n="book_title">Полистай книгу «Нутри Рецепты» прямо сейчас</h2>
+          <p class="section-sub" id="book-sub" data-i18n="book_sub">
+            Свайпай страницы влево/вправо или нажимай на углы книги. Дни 1 и 2 открыты полностью — оцени качество программы!
+          </p>
+        </div>
+
+        <!-- App-mode status banner (visible only when unlocked via Telegram Mini App token) -->
+        <div id="app-unlocked-banner" class="unlocked-banner hidden">
+          <span data-i18n="unlocked_badge">✨ Полный доступ NutriLife активирован — все 21 день, правила и гид по ГИ открыты!</span>
+        </div>
+
+        <!-- Quick chapter pills -->
+        <div class="book-tabs" id="book-tabs" role="tablist">
+          <button class="book-tab active" data-jump="0" type="button" data-i18n="tab_cover">Обложка</button>
+          <button class="book-tab" data-jump="1" type="button" data-i18n="tab_w1">Неделя 1</button>
+          <button class="book-tab" data-jump="8" type="button" data-i18n="tab_w2">Неделя 2</button>
+          <button class="book-tab" data-jump="15" type="button" data-i18n="tab_w3">Неделя 3 (ИГ)</button>
+          <button class="book-tab" data-jump="22" type="button" data-i18n="tab_rules">Правила</button>
+          <button class="book-tab" data-jump="23" type="button" data-i18n="tab_gi">ГИ-Гид</button>
+          <button class="book-tab" data-jump="24" type="button" data-i18n="tab_quote">Цитата</button>
+        </div>
+
+        <!-- 3D Flipbook Stage -->
+        <div class="flipbook-wrapper">
+          <div id="flipbook-stage" class="flipbook-stage" aria-live="polite">
+            <div class="book-spine" aria-hidden="true"></div>
+            <div id="book-page-under" class="book-sheet book-sheet-under"></div>
+            <div id="book-page-active" class="book-sheet book-sheet-active"></div>
+            <button id="flip-prev-corner" class="page-corner corner-left" type="button" aria-label="Предыдущая страница">‹</button>
+            <button id="flip-next-corner" class="page-corner corner-right" type="button" aria-label="Следующая страница">›</button>
+          </div>
+
+          <div class="book-controls">
+            <button id="btn-prev-page" class="ctrl-btn" type="button">← <span data-i18n="btn_prev">Назад</span></button>
+            <div class="page-indicator">
+              <span id="page-counter">1 / 25</span>
+              <div class="progress-track"><div id="page-progress" class="progress-fill"></div></div>
+            </div>
+            <button id="btn-next-page" class="ctrl-btn ctrl-btn-accent" type="button"><span data-i18n="btn_next">Листать</span> →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MEDITATIVE SOUNDS SHOWCASE (4 CATEGORIES) ================= -->
+    <section id="sounds-section" class="sounds-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="sounds_eyebrow">10 МЕДИТАТИВНЫХ ЗВУКОВ • 4 КАТЕГОРИИ</span>
+          <h2 data-i18n="sounds_title">Звуки, которые работают даже при выключенном экране</h2>
+          <p class="section-sub" data-i18n="sounds_sub">
+            В Telegram-боте каждый трек разложен по категориям и играет в фоновом режиме — включай перед сном в 22:00, на прогулке или во время завтрака.
+          </p>
+        </div>
+
+        <div id="sound-cat-tabs" class="sound-cat-tabs"></div>
+        <div id="sound-tracks-grid" class="sound-tracks-grid"></div>
+      </div>
+    </section>
+
+    <!-- ================= LIVE AI NUTRITION & MEDITATION ASSISTANT ================= -->
+    <section id="ai-section" class="ai-section">
+      <div class="container">
+        <div class="ai-shell">
+          <div class="ai-intro">
+            <span class="eyebrow" data-i18n="ai_eyebrow">ЖИВОЙ ИИ-ПОМОЩНИК NUTRILIFE</span>
+            <h2 data-i18n="ai_title">Спроси ИИ прямо сейчас — он знает все 21 день меню и каждый звук</h2>
+            <p data-i18n="ai_sub">
+              Попробуй задать вопрос на русском или казахском: ИИ объяснит свойства блюд, подскажет звук для сна или подберёт план под твою цель.
+            </p>
+            <div class="ai-chips" id="ai-chips"></div>
+          </div>
+
+          <div class="ai-chat-card">
+            <div class="ai-chat-header">
+              <div class="ai-avatar">🌿</div>
+              <div>
+                <strong>NutriLife AI</strong>
+                <small data-i18n="ai_online">Онлайн • Нутрициология и медитации (RU/KZ)</small>
+              </div>
+            </div>
+            <div id="ai-messages" class="ai-messages"></div>
+            <form id="ai-form" class="ai-form" autocomplete="off">
+              <input id="ai-input" type="text" maxlength="400" placeholder="Например: какой звук поможет уснуть в 22:00?" data-i18n-placeholder="ai_placeholder" required />
+              <button id="ai-send" type="submit" aria-label="Отправить">→</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= HIGH-CONVERTING OFFER + SALES POSTER ================= -->
+    <section id="offer-section" class="offer-section">
+      <div class="container offer-grid">
+        <div class="poster-wrap">
+          <img src="assets/images/poster_nutrilife.png" alt="Постер NutriLife — 4 990 ₸" class="sales-poster" loading="lazy" />
+        </div>
+
+        <div class="offer-card">
+          <span class="offer-tag" data-i18n="offer_tag">🔥 СПЕЦИАЛЬНАЯ ЦЕНА ЗА ВЕСЬ ПАКЕТ</span>
+          <h2 data-i18n="offer_title">Начни свои 21 день обновления сегодня</h2>
+
+          <ul class="value-list">
+            <li>
+              <span class="vl-check">✓</span>
+              <div>
+                <strong data-i18n="vl1_t">Интерактивная книга «Нутри Рецепты» (RU + KZ) + 2 PDF</strong>
+                <small data-i18n="vl1_d">Все 21 день, рецепты на Гхи, ИГ 16/8, золотые правила и гид по ГИ</small>
+              </div>
+              <em class="vl-val">9 990 ₸</em>
+            </li>
+            <li>
+              <span class="vl-check">✓</span>
+              <div>
+                <strong data-i18n="vl2_t">10 медитативных звуков в 4 категориях</strong>
+                <small data-i18n="vl2_d">Море, дождь, лес, музыка и 9-минутный трек глубокого сна в фоне</small>
+              </div>
+              <em class="vl-val">3 500 ₸</em>
+            </li>
+            <li>
+              <span class="vl-check">✓</span>
+              <div>
+                <strong data-i18n="vl3_t">Личный ИИ-помощник в Telegram 24/7</strong>
+                <small data-i18n="vl3_d">Полный доступ к заменам продуктов, свойствам блюд и подбору звуков</small>
+              </div>
+              <em class="vl-val">4 990 ₸</em>
+            </li>
+            <li>
+              <span class="vl-check">✓</span>
+              <div>
+                <strong data-i18n="vl4_t">Код восстановления доступа + анонимная поддержка</strong>
+                <small data-i18n="vl4_d">Доступ не потеряется даже при смене аккаунта Telegram</small>
+              </div>
+              <em class="vl-val" data-i18n="vl_free">Бонус</em>
+            </li>
+          </ul>
+
+          <div class="price-box">
+            <div>
+              <span class="price-old">14 990 ₸</span>
+              <div class="price-now">4 990 ₸</div>
+              <small data-i18n="price_note">Разовая оплата через Kaspi • Доступ навсегда</small>
+            </div>
+            <a id="offer-buy-btn" class="btn btn-gold btn-lg js-buy-link" href="#" target="_blank" rel="noopener noreferrer" data-i18n="offer_cta">
+              Купить в Telegram →
+            </a>
+          </div>
+
+          <div class="guarantee-strip">
+            <span>🛡️</span>
+            <p data-i18n="guarantee_text">
+              <strong>Гарантия возврата 24 часа:</strong> если поймёте, что формат вам не подходит — просто нажмите «Поддержка / Возврат» внутри бота, и мы вернём 100% оплаты.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div>
+          <strong class="footer-brand">NutriLife</strong>
+          <p data-i18n="footer_quote">Забота о теле и спокойствие ума каждый день.</p>
+        </div>
+        <a class="btn btn-ghost btn-sm js-buy-link" href="#" target="_blank" rel="noopener noreferrer" data-i18n="footer_btn">
+          Перейти в Telegram-бот →
+        </a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Sticky Mobile Bottom Purchase Bar -->
+  <div id="sticky-bar" class="sticky-bar">
+    <div class="sticky-price">
+      <small data-i18n="sticky_label">Всё включено (RU + KZ)</small>
+      <strong>4 990 ₸</strong>
+    </div>
+    <a class="btn btn-primary btn-sm js-buy-link" href="#" target="_blank" rel="noopener noreferrer" data-i18n="sticky_btn">
+      Открыть в Telegram →
+    </a>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="veg3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

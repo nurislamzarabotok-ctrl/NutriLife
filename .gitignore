@@ -1,0 +1,12 @@
+# Secrets & databases — NEVER commit!
+.env
+bot/.env
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.vercel/
+.pytest_cache/
