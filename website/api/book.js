@@ -1,14 +1,8 @@
-const fs = require("fs");
-const path = require("path");
 const { verifyAccessToken, checkRateLimit, getClientIp } = require("./_security");
+const kb = require("./_data/knowledge_base.json");
 
-let cachedKb = null;
 function loadKb() {
-  if (!cachedKb) {
-    const kbPath = path.join(__dirname, "_data", "knowledge_base.json");
-    cachedKb = JSON.parse(fs.readFileSync(kbPath, "utf8"));
-  }
-  return cachedKb;
+  return kb;
 }
 
 module.exports = function handler(req, res) {

@@ -1,14 +1,8 @@
-const fs = require("fs");
-const path = require("path");
 const { verifyAccessToken, checkRateLimit, sanitizeText, getClientIp } = require("./_security");
+const kb = require("./_data/knowledge_base.json");
 
-let cachedKb = null;
 function loadKb() {
-  if (!cachedKb) {
-    const kbPath = path.join(__dirname, "_data", "knowledge_base.json");
-    cachedKb = JSON.parse(fs.readFileSync(kbPath, "utf8"));
-  }
-  return cachedKb;
+  return kb;
 }
 
 function buildSystemPrompt(kb, lang, isPaid) {
@@ -90,7 +84,7 @@ function localFallbackReply(kb, message, lang, isPaid) {
 async function callGemini(systemPrompt, userMessage) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const resp = await fetch(url, {
     method: "POST",

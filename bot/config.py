@@ -54,7 +54,7 @@ def load_settings() -> Settings:
         webapp_url=os.getenv("WEBAPP_URL", "").strip().rstrip("/"),
         book_token_secret=os.getenv("BOOK_TOKEN_SECRET", "").strip(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
         groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
         groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip(),
         ai_free_daily_limit=int(os.getenv("AI_FREE_DAILY_LIMIT", "5")),
