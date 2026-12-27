@@ -505,19 +505,46 @@
       });
     });
 
-    // Touch swipe left / right directly on book
+    // Touch swipe left / right directly on book (strictly horizontal & never hijacks recipe reading/scroll!)
     const stage = document.getElementById("flipbook-stage");
     let sx = null;
-    stage?.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
-    stage?.addEventListener("touchend", (e) => {
-      if (sx === null) return;
-      const dx = sx - e.changedTouches[0].clientX;
-      sx = null;
-      if (Math.abs(dx) > 45) {
-        if (dx > 0) goNext();
-        else goPrev();
-      }
-    }, { passive: true });
+    let sy = null;
+    let swipeBlocked = false;
+    stage?.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1) {
+          swipeBlocked = true;
+          return;
+        }
+        // Never flip pages while the user is reading/scrolling inside the recipe text block
+        swipeBlocked = Boolean(e.target.closest(".day-recipe-box, .rules-list, .gi-grid, a, button"));
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    stage?.addEventListener(
+      "touchend",
+      (e) => {
+        if (swipeBlocked || sx === null || sy === null || !e.changedTouches[0]) {
+          sx = null;
+          sy = null;
+          swipeBlocked = false;
+          return;
+        }
+        const dx = sx - e.changedTouches[0].clientX;
+        const dy = sy - e.changedTouches[0].clientY;
+        sx = null;
+        sy = null;
+        // Require a clear intentional horizontal swipe (>85px and at least 2.4x wider than vertical drift)
+        if (Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 2.4) {
+          if (dx > 0) goNext();
+          else goPrev();
+        }
+      },
+      { passive: true }
+    );
   }
 
   /* ================= SOUND CATEGORIES SHOWCASE ================= */

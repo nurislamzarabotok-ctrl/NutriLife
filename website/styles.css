@@ -543,11 +543,10 @@ body.app-mode .book-tab.active { background: var(--gold); color: var(--emerald-d
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 16px 18px;
-  font-size: 13.5px;
+  font-size: 14px;
   white-space: pre-line;
-  max-height: 300px;
-  overflow-y: auto;
-  line-height: 1.62;
+  line-height: 1.65;
+  touch-action: pan-y;
 }
 .locked-recipe-box {
   position: relative;
