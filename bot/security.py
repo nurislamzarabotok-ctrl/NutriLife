@@ -101,3 +101,10 @@ def escape_html(text: str) -> str:
 
 def is_admin(user_id: int, admin_ids: tuple[int, ...]) -> bool:
     return int(user_id) in admin_ids
+
+
+def derive_webhook_secret(bot_token: str, app_secret: str = "") -> str:
+    """Derive a URL/header-safe cryptographic secret for Telegram X-Telegram-Bot-Api-Secret-Token."""
+    key = (app_secret or bot_token or "nutrilife-webhook").encode("utf-8")
+    digest = hmac.new(key, f"tg-webhook:{bot_token}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return digest[:48]

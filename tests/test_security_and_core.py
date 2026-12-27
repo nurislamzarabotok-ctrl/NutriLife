@@ -16,6 +16,7 @@ sys.path.insert(0, str(BOT_DIR))
 
 from db import Database
 from security import (
+    derive_webhook_secret,
     escape_html,
     generate_recovery_code,
     is_admin,
@@ -215,6 +216,30 @@ def test_admin_authz_and_html_sanitization():
     assert escape_html("<img src=x onerror=alert(1)>") == "&lt;img src=x onerror=alert(1)&gt;"
     assert "\x00" not in sanitize_user_text("hello\x00world")
     assert normalize_recovery_code("nl 7k4p 9m2x") == "NL-7K4P-9M2X"
+
+
+def test_admin_gift_code_single_use_and_webhook_secret():
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(Path(tmp) / "gift.db", pepper="pepper-xyz-123456")
+        code = db.create_gift_code(admin_id=5423700812, note="Алуа")
+        assert re.match(r"^NL-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$", code)
+
+        # First redemption succeeds
+        ok, personal_code, note = db.redeem_gift_code(code, user_id=7001, username="alua", full_name="Алуа")
+        assert ok is True
+        assert note == "Алуа"
+        assert db.has_access(7001) is True
+        assert personal_code != ""
+
+        # Second redemption (replay attack) MUST FAIL
+        ok2, _, _ = db.redeem_gift_code(code, user_id=7002, username="pirate", full_name="Pirate")
+        assert ok2 is False
+        assert db.has_access(7002) is False
+
+        # Webhook secret is deterministic & URL/header safe
+        sec = derive_webhook_secret("9220713432:FAKE_TOKEN", "my_super_secret")
+        assert len(sec) == 48
+        assert re.match(r"^[0-9a-f]{48}$", sec)
 
 
 def test_all_media_and_assets_present():

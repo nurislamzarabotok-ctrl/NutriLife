@@ -23,11 +23,13 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
     WebAppInfo,
 )
+from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from ai_service import AIService
 from config import load_settings
 from db import Database
 from security import (
+    derive_webhook_secret,
     escape_html,
     is_admin,
     normalize_recovery_code,
@@ -194,10 +196,10 @@ async def send_welcome(message: Message, lang: str, paid: bool) -> None:
 # START & NAVIGATION
 # ============================================================
 @router.message(CommandStart())
-async def cmd_start(message: Message, state: FSMContext) -> None:
+async def cmd_start(message: Message, state: FSMContext, bot: Bot) -> None:
     await state.clear()
     payload = (message.text or "").split(maxsplit=1)
-    start_arg = payload[1] if len(payload) > 1 else ""
+    start_arg = payload[1].strip() if len(payload) > 1 else ""
     init_lang = "kz" if start_arg.endswith("_kz") else None
     u = db.upsert_user(
         message.from_user.id,
@@ -205,6 +207,39 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         full_name=message.from_user.full_name or "",
         lang=init_lang,
     )
+
+    # Support 1-click Admin activation link: https://t.me/<bot>?start=activate_NL-XXXX-XXXX
+    if start_arg.startswith("activate_"):
+        raw_code = start_arg[len("activate_"):]
+        norm = normalize_recovery_code(raw_code)
+        if norm:
+            ok, personal_code, note = db.redeem_gift_code(
+                norm,
+                message.from_user.id,
+                message.from_user.username or "",
+                message.from_user.full_name or "",
+            )
+            if ok:
+                lang = u["lang"]
+                await message.answer(
+                    t(lang, "order_approved").format(code=personal_code),
+                    reply_markup=main_reply_kb(lang, True),
+                )
+                uname = f"@{escape_html(message.from_user.username)}" if message.from_user.username else "без username"
+                note_txt = f" ({escape_html(note)})" if note else ""
+                for aid in settings.admin_ids:
+                    try:
+                        await bot.send_message(
+                            aid,
+                            f"🎉 <b>Выданный доступ активирован{note_txt}!</b>\n"
+                            f"👤 Клиент: {escape_html(message.from_user.full_name)} ({uname})\n"
+                            f"🆔 ID: <code>{message.from_user.id}</code>",
+                        )
+                    except Exception:
+                        pass
+                await send_backup_to_admins(bot, f"Автобэкап после активации доступа{note_txt}")
+                return
+
     await send_welcome(message, u["lang"], bool(u["has_access"]))
 
 
@@ -705,6 +740,29 @@ async def handle_restore_submit(message: Message, state: FSMContext, bot: Bot) -
         await message.answer(t(lang, "restore_fail"))
         return
 
+    # First check if it's a single-use Admin activation/gift code
+    ok_gift, gift_personal_code, gift_note = db.redeem_gift_code(
+        norm, uid, message.from_user.username or "", message.from_user.full_name or ""
+    )
+    if ok_gift:
+        await state.clear()
+        await message.answer(
+            t(lang, "order_approved").format(code=gift_personal_code),
+            reply_markup=main_reply_kb(lang, True),
+        )
+        note_txt = f" ({escape_html(gift_note)})" if gift_note else ""
+        for aid in settings.admin_ids:
+            try:
+                await bot.send_message(
+                    aid,
+                    f"🎉 <b>Код доступа активирован{note_txt}!</b>\n"
+                    f"👤 Клиент: {escape_html(message.from_user.full_name)} | ID: <code>{uid}</code>",
+                )
+            except Exception:
+                pass
+        await send_backup_to_admins(bot, f"Автобэкап после активации кода{note_txt}")
+        return
+
     ok, old_uid, new_code = db.transfer_access_by_code(
         norm, uid, message.from_user.username or "", message.from_user.full_name or ""
     )
@@ -1001,8 +1059,43 @@ async def cmd_admin(message: Message) -> None:
             lines.append(f"• {kind} #{tk['id']}")
             rows.append([InlineKeyboardButton(text=f"💬 Ответить #{tk['id']}", callback_data=f"tkt:reply:{tk['id']}")])
 
-    lines.append("\nКоманды: /backup (скачать базу) • /restore (в ответ на файл бэкапа)")
+    rows.append([InlineKeyboardButton(text="🎟 Выдать 1-клик ссылку доступа клиенту", callback_data="adm:grant")])
+    lines.append("\nКоманды: /grant Имя (1-клик ссылка доступа) • /backup • /restore")
     await message.answer("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=rows) if rows else None)
+
+
+async def _issue_grant_link(bot: Bot, admin_id: int, note: str = "") -> str:
+    code = db.create_gift_code(admin_id, note=note)
+    me = await bot.get_me()
+    link = f"https://t.me/{me.username}?start=activate_{code}"
+    label = f" для <b>{escape_html(note)}</b>" if note else ""
+    return (
+        f"🎟 <b>Одноразовая ссылка доступа{label} создана!</b>\n\n"
+        f"Просто перешлите эту ссылку клиенту (в WhatsApp / Instagram / Telegram):\n"
+        f"{link}\n\n"
+        f"Или код для кнопки «🔄 Восстановить доступ»: <code>{code}</code>\n"
+        f"<i>Как только клиент нажмёт «Start», доступ откроется мгновенно (код одноразовый — повторно его никто не использует).</i>"
+    )
+
+
+@router.message(Command("grant"))
+async def cmd_grant(message: Message, bot: Bot) -> None:
+    if not is_admin(message.from_user.id, settings.admin_ids):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    note = sanitize_user_text(parts[1], 80) if len(parts) > 1 else ""
+    txt = await _issue_grant_link(bot, message.from_user.id, note)
+    await message.answer(txt)
+
+
+@router.callback_query(F.data == "adm:grant")
+async def cb_admin_grant(cb: CallbackQuery, bot: Bot) -> None:
+    if not is_admin(cb.from_user.id, settings.admin_ids):
+        await cb.answer("⛔ Нет прав администратора.", show_alert=True)
+        return
+    await cb.answer("🎟 Ссылка создана!")
+    txt = await _issue_grant_link(bot, cb.from_user.id)
+    await cb.message.answer(txt)
 
 
 @router.message(Command("backup"))
@@ -1035,13 +1128,13 @@ async def cmd_restore(message: Message, bot: Bot) -> None:
 
 
 # ============================================================
-# LIGHTWEIGHT HEALTH SERVER (FOR FREE RENDER / KOYEB 24/7)
+# LIGHTWEIGHT HEALTH & WEBHOOK SERVER (ZERO-SLEEP ON RENDER!)
 # ============================================================
 async def start_health_server(port: int) -> web.AppRunner:
     app = web.Application()
 
     async def health(_request: web.Request) -> web.Response:
-        return web.json_response({"status": "ok", "service": "NutriLife Bot"})
+        return web.json_response({"status": "ok", "service": "NutriLife Bot", "mode": "polling"})
 
     app.router.add_get("/", health)
     app.router.add_get("/health", health)
@@ -1053,19 +1146,65 @@ async def start_health_server(port: int) -> web.AppRunner:
     return runner
 
 
+async def run_webhook_server(bot: Bot, dp: Dispatcher, base_url: str, port: int) -> None:
+    webhook_base = base_url.rstrip("/")
+    webhook_path = "/webhook"
+    webhook_url = f"{webhook_base}{webhook_path}"
+    secret_token = derive_webhook_secret(settings.bot_token, settings.book_token_secret)
+
+    app = web.Application()
+
+    async def health(_request: web.Request) -> web.Response:
+        return web.json_response({"status": "ok", "service": "NutriLife Bot", "mode": "webhook"})
+
+    app.router.add_get("/", health)
+    app.router.add_get("/health", health)
+
+    async def on_startup(_app: web.Application) -> None:
+        await bot.set_webhook(
+            url=webhook_url,
+            secret_token=secret_token,
+            drop_pending_updates=False,
+            allowed_updates=["message", "callback_query"],
+        )
+        logger.info("Telegram Webhook registered: %s", webhook_url)
+
+    app.on_startup.append(on_startup)
+    SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=secret_token).register(app, path=webhook_path)
+    setup_application(app, dp, bot=bot)
+
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    logger.info("NutriLife Webhook server listening on 0.0.0.0:%s", port)
+    try:
+        await asyncio.Event().wait()
+    finally:
+        await runner.cleanup()
+
+
 async def main() -> None:
     if not settings.bot_token or "REPLACE_WITH" in settings.bot_token:
         raise RuntimeError("Укажите настоящий BOT_TOKEN в файле bot/.env!")
 
-    runner = await start_health_server(settings.port)
     bot = Bot(token=settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
     dp.include_router(router)
-    logger.info("NutriLife Bot started! Admins: %s", settings.admin_ids)
-    try:
-        await dp.start_polling(bot)
-    finally:
-        await runner.cleanup()
+    logger.info("NutriLife Bot starting! Admins: %s", settings.admin_ids)
+
+    # On Render (auto-injects RENDER_EXTERNAL_URL) or when WEBHOOK_URL is set, use Webhook mode
+    # so Telegram wakes Render automatically on every message and never misses a client!
+    webhook_base = (os.getenv("WEBHOOK_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip()
+    if webhook_base.startswith("https://"):
+        await run_webhook_server(bot, dp, webhook_base, settings.port)
+    else:
+        runner = await start_health_server(settings.port)
+        try:
+            await bot.delete_webhook(drop_pending_updates=False)
+            await dp.start_polling(bot)
+        finally:
+            await runner.cleanup()
 
 
 if __name__ == "__main__":

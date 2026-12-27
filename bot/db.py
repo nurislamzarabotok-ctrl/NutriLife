@@ -94,6 +94,16 @@ class Database:
                     PRIMARY KEY (user_id, day_key)
                 );
 
+                CREATE TABLE IF NOT EXISTS gift_codes (
+                    code_hash TEXT PRIMARY KEY,
+                    code_plain TEXT NOT NULL,
+                    note TEXT DEFAULT '',
+                    created_by INTEGER NOT NULL DEFAULT 0,
+                    used_by INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    used_at INTEGER NOT NULL DEFAULT 0
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
                 CREATE INDEX IF NOT EXISTS idx_orders_hash ON orders(receipt_hash);
                 CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id);
@@ -342,6 +352,53 @@ class Database:
             )
             return True, limit - (current + 1)
 
+    # ---------------- ONE-CLICK ADMIN GIFT / MANUAL ACCESS CODES ----------------
+    def create_gift_code(self, admin_id: int, note: str = "") -> str:
+        """Create a single-use activation code so Admin can grant instant access (e.g. paid offline/while sleeping)."""
+        code = generate_recovery_code()
+        code_hash = hash_recovery_code(code, self.pepper)
+        now = int(time.time())
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO gift_codes (code_hash, code_plain, note, created_by, used_by, created_at, used_at) "
+                "VALUES (?, ?, ?, ?, 0, ?, 0)",
+                (code_hash, code, note[:120], int(admin_id), now),
+            )
+        return code
+
+    def redeem_gift_code(self, code: str, user_id: int, username: str = "", full_name: str = "") -> tuple[bool, str, str]:
+        """Redeem a single-use admin gift code; returns (ok, personal_recovery_code, note)."""
+        code_hash = hash_recovery_code(code, self.pepper)
+        now = int(time.time())
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM gift_codes WHERE code_hash = ? AND used_by = 0", (code_hash,)
+            ).fetchone()
+            if not row:
+                return False, "", ""
+            note = str(row["note"] or "")
+            conn.execute(
+                "UPDATE gift_codes SET used_by = ?, used_at = ? WHERE code_hash = ?",
+                (int(user_id), now, code_hash),
+            )
+            exists = conn.execute("SELECT user_id, recovery_code FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            personal_code = (
+                exists["recovery_code"] if (exists and exists["recovery_code"]) else generate_recovery_code()
+            )
+            personal_hash = hash_recovery_code(personal_code, self.pepper)
+            if exists:
+                conn.execute(
+                    "UPDATE users SET username = ?, full_name = ?, has_access = 1, recovery_code = ?, recovery_hash = ?, approved_at = ? WHERE user_id = ?",
+                    (username or "", full_name or "", personal_code, personal_hash, now, user_id),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO users (user_id, username, full_name, lang, has_access, recovery_code, recovery_hash, approved_at, created_at) "
+                    "VALUES (?, ?, ?, 'ru', 1, ?, ?, ?, ?)",
+                    (user_id, username or "", full_name or "", personal_code, personal_hash, now, now),
+                )
+            return True, personal_code, note
+
     # ---------------- STATS & BACKUP / RESTORE ----------------
     def get_stats(self) -> dict:
         with self._connect() as conn:
@@ -363,6 +420,7 @@ class Database:
                 "users": [dict(r) for r in conn.execute("SELECT * FROM users").fetchall()],
                 "orders": [dict(r) for r in conn.execute("SELECT * FROM orders").fetchall()],
                 "tickets": [dict(r) for r in conn.execute("SELECT * FROM tickets").fetchall()],
+                "gift_codes": [dict(r) for r in conn.execute("SELECT * FROM gift_codes").fetchall()],
             }
         return json.dumps(data, ensure_ascii=False, indent=2)
 
@@ -416,4 +474,20 @@ class Database:
                     ),
                 )
                 restored_orders += 1
+            for g in payload.get("gift_codes", []):
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO gift_codes (code_hash, code_plain, note, created_by, used_by, created_at, used_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(g["code_hash"]),
+                        str(g.get("code_plain", "")),
+                        str(g.get("note", "")),
+                        int(g.get("created_by", 0)),
+                        int(g.get("used_by", 0)),
+                        int(g.get("created_at", int(time.time()))),
+                        int(g.get("used_at", 0)),
+                    ),
+                )
         return {"users": restored_users, "orders": restored_orders}
